@@ -45,7 +45,7 @@ Preferred communication style: Simple, everyday language.
 
 **API Design:**
 - RESTful API endpoints under `/api` namespace
-- Product listing with category and search query parameters
+- Product listing with cumulative category and search filtering (both filters apply together)
 - Individual product retrieval by ID
 - JSON response format for all endpoints
 
