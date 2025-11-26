@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import CategoryFilter from "@/components/CategoryFilter";
@@ -8,6 +9,7 @@ import FloatingWhatsAppButton from "@/components/FloatingWhatsAppButton";
 import TrustSection from "@/components/TrustSection";
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
 
 import lettuceImg from "@assets/generated_images/product_photo_lettuce.png";
 import tomatoesImg from "@assets/generated_images/product_photo_tomatoes.png";
@@ -19,89 +21,17 @@ import spinachImg from "@assets/generated_images/product_photo_spinach.png";
 import cucumbersImg from "@assets/generated_images/product_photo_cucumbers.png";
 import strawberriesImg from "@assets/generated_images/product_photo_strawberries.png";
 
-const mockProducts = [
-  {
-    id: "1",
-    name: "Selada Hijau Segar",
-    category: "Sayuran",
-    price: 15000,
-    unit: "500 gram",
-    image: lettuceImg,
-    description: "Selada hijau segar dari petani lokal",
-  },
-  {
-    id: "2",
-    name: "Tomat Merah",
-    category: "Sayuran",
-    price: 12000,
-    unit: "1 kg",
-    image: tomatoesImg,
-    description: "Tomat merah segar dan matang sempurna",
-  },
-  {
-    id: "3",
-    name: "Wortel Segar",
-    category: "Sayuran",
-    price: 10000,
-    unit: "1 kg",
-    image: carrotsImg,
-    description: "Wortel organik kaya vitamin A",
-  },
-  {
-    id: "4",
-    name: "Brokoli",
-    category: "Sayuran",
-    price: 18000,
-    unit: "500 gram",
-    image: broccoliImg,
-    description: "Brokoli segar kaya nutrisi",
-  },
-  {
-    id: "5",
-    name: "Apel Fuji",
-    category: "Buah-buahan",
-    price: 35000,
-    unit: "1 kg",
-    image: applesImg,
-    description: "Apel Fuji manis dan renyah",
-  },
-  {
-    id: "6",
-    name: "Jeruk Manis",
-    category: "Buah-buahan",
-    price: 25000,
-    unit: "1 kg",
-    image: orangesImg,
-    description: "Jeruk manis kaya vitamin C",
-  },
-  {
-    id: "7",
-    name: "Bayam Hijau",
-    category: "Sayuran",
-    price: 8000,
-    unit: "500 gram",
-    image: spinachImg,
-    description: "Bayam segar organik",
-  },
-  {
-    id: "8",
-    name: "Timun Segar",
-    category: "Sayuran",
-    price: 9000,
-    unit: "1 kg",
-    image: cucumbersImg,
-    description: "Timun segar untuk salad",
-  },
-  {
-    id: "9",
-    name: "Strawberry",
-    category: "Buah-buahan",
-    price: 45000,
-    unit: "500 gram",
-    image: strawberriesImg,
-    description: "Strawberry segar dan manis",
-  },
-];
+const productImageMap: Record<string, string> = {
+  "product_photo_lettuce.png": lettuceImg,
+  "product_photo_tomatoes.png": tomatoesImg,
+  "product_photo_carrots.png": carrotsImg,
+  "product_photo_broccoli.png": broccoliImg,
+  "product_photo_apples.png": applesImg,
+  "product_photo_oranges.png": orangesImg,
+  "product_photo_spinach.png": spinachImg,
+  "product_photo_cucumbers.png": cucumbersImg,
+  "product_photo_strawberries.png": strawberriesImg,
+};
 
 export default function Home() {
   const [cartOpen, setCartOpen] = useState(false);
@@ -112,22 +42,20 @@ export default function Home() {
 
   const categories = ["Semua", "Sayuran", "Buah-buahan", "Herbs", "Paket Hemat"];
 
-  const filteredProducts = useMemo(() => {
-    return mockProducts.filter((product) => {
-      const matchesCategory =
-        activeCategory === "Semua" || product.category === activeCategory;
-      const matchesSearch =
-        searchQuery === "" ||
-        product.name.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
-    });
-  }, [activeCategory, searchQuery]);
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ['/api/products', activeCategory, searchQuery],
+    queryFn: () => api.products.getAll({ 
+      category: activeCategory, 
+      search: searchQuery 
+    }),
+  });
 
   const handleAddToCart = (productId: string) => {
-    const product = mockProducts.find((p) => p.id === productId);
+    const product = products.find((p) => p.id === productId);
     if (!product) return;
 
     const existingItem = cartItems.find((item) => item.id === productId);
+    const productImage = productImageMap[product.image] || product.image;
 
     if (existingItem) {
       setCartItems(
@@ -143,7 +71,7 @@ export default function Home() {
         name: product.name,
         price: product.price,
         unit: product.unit,
-        image: product.image,
+        image: productImage,
         quantity: 1,
       };
       setCartItems([...cartItems, newItem]);
@@ -219,17 +147,25 @@ export default function Home() {
             <h2 className="text-2xl md:text-3xl font-bold mb-8">
               {activeCategory === "Semua" ? "Semua Produk" : activeCategory}
             </h2>
-            <ProductGrid
-              products={filteredProducts.map((p) => ({
-                id: p.id,
-                name: p.name,
-                price: p.price,
-                unit: p.unit,
-                image: p.image,
-              }))}
-              onAddToCart={handleAddToCart}
-              onProductClick={(id) => console.log("Product clicked:", id)}
-            />
+            {isLoading ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                {[...Array(8)].map((_, i) => (
+                  <div key={i} className="bg-accent rounded-lg h-80 animate-pulse" />
+                ))}
+              </div>
+            ) : (
+              <ProductGrid
+                products={products.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  price: p.price,
+                  unit: p.unit,
+                  image: productImageMap[p.image] || p.image,
+                }))}
+                onAddToCart={handleAddToCart}
+                onProductClick={(id) => console.log("Product clicked:", id)}
+              />
+            )}
           </div>
         </section>
 
